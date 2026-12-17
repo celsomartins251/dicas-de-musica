@@ -467,7 +467,7 @@ Au.onAuthStateChanged(auth,async u=>{
 #cm-platform-return:hover,#cm-platform-return:focus-visible{background:#d5a928;color:#171713;outline:2px solid #f2d477;outline-offset:2px}
 @media(max-width:600px){#cm-platform-return{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));min-height:44px;padding:0 14px;font-size:12px}}
 </style>
-<a id="cm-platform-return" href="./" aria-label="Voltar à plataforma Dicas de Música">← VOLTAR À PLATAFORMA</a>
+
 <script>
 (function(){
   const link=document.getElementById('cm-platform-return');
@@ -483,6 +483,90 @@ Au.onAuthStateChanged(auth,async u=>{
     target.searchParams.set('cmreturn',area);
     if(area==='teacher')target.hash='professor';
     location.href=target.href;
+  });
+})();
+</script>
+<!-- CM_VOLTAR_V2 -->
+<style>
+.cm-back-bar{display:flex;justify-content:flex-start;width:100%;box-sizing:border-box;padding:6px 8px;flex:0 0 auto}
+#cm-back{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:auto;min-width:40px;min-height:36px;margin:0;padding:0 12px;box-sizing:border-box;border:1px solid #d5a928;border-radius:8px;background:#11110f;color:#f2d477;font:700 13px/1 system-ui,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer}
+#cm-back.cm-corner{position:absolute;z-index:50;top:calc(6px + env(safe-area-inset-top));left:6px}
+.mode-tabs #cm-back{min-height:40px;font-size:13px}
+@media(max-width:760px){.mode-tabs #cm-back{flex:1 1 100%}}
+@media print{#cm-back,.cm-back-bar{display:none}}
+</style>
+<script>
+(function(){
+  'use strict';
+  const CFG={"anchor": "main", "where": "before", "label": "← Voltar", "nav": "", "close": "#edClose, #readerClose, #figurePaletteClose", "reset": true, "root": "./"};
+  const ROOT=new URL(CFG.root,location.href);
+  const link=document.createElement('a');
+  link.id='cm-back';link.href=ROOT.href;link.textContent=CFG.label;
+  link.setAttribute('aria-label','Voltar');
+  const anchor=document.querySelector(CFG.anchor)||document.body;
+  if(CFG.where==='corner'){link.className='cm-corner';document.body.appendChild(link)}
+  else if(CFG.where==='before'&&anchor!==document.body){
+    const bar=document.createElement('div');bar.className='cm-back-bar';bar.appendChild(link);
+    anchor.parentNode.insertBefore(bar,anchor);
+  }else anchor.insertBefore(link,anchor.firstChild);
+
+  // Guarda como o aplicativo estava antes do primeiro toque do aluno.
+  const ON=/(^| )(active|on|a|sel|selected)( |$)/;
+  const isOn=e=>ON.test(e.getAttribute('class')||'')||e.getAttribute('aria-selected')==='true';
+  let start=null,justReset=false;
+  function snapshot(){
+    return {
+      nav:CFG.nav?Array.from(document.querySelectorAll(CFG.nav)).map((e,i)=>isOn(e)?i:-1).filter(i=>i>=0):[],
+      selects:CFG.reset?Array.from(document.querySelectorAll('select')).map(e=>[e,e.value]):[]
+    };
+  }
+  function touched(e){
+    if(!e.isTrusted||link.contains(e.target))return;
+    if(!start)start=snapshot();
+    justReset=false;
+  }
+  document.addEventListener('pointerdown',touched,true);
+  document.addEventListener('keydown',touched,true);
+
+  function isOpen(el){
+    if(!el||!el.getClientRects().length)return false;
+    for(let n=el;n;n=n.parentElement){
+      const s=getComputedStyle(n);
+      if(s.visibility==='hidden'||s.opacity==='0'||n.getAttribute('aria-hidden')==='true')return false;
+    }
+    const r=el.getBoundingClientRect();
+    return r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth;
+  }
+  // Volta ao início do aplicativo. Retorna true se precisou mudar algo.
+  function goToStart(){
+    let changed=false;
+    if(CFG.close)document.querySelectorAll(CFG.close).forEach(b=>{if(isOpen(b)){b.click();changed=true}});
+    if(!start)return changed;
+    start.selects.forEach(([s,v])=>{
+      if(s.isConnected&&s.value!==v&&Array.from(s.options).some(o=>o.value===v)){
+        s.value=v;s.dispatchEvent(new Event('change',{bubbles:true}));changed=true;
+      }
+    });
+    start.nav.forEach(i=>{const b=document.querySelectorAll(CFG.nav)[i];if(b&&!isOn(b)){b.click();changed=true}});
+    return changed;
+  }
+  function openPlatform(){
+    let area=new URLSearchParams(location.search).get('cmreturn');
+    if(area!=='teacher'&&area!=='student'){try{area=localStorage.getItem('cm_platform_role')}catch(e){}}
+    if(area!=='teacher'&&area!=='student')area='student';
+    const target=new URL(ROOT.href);
+    target.searchParams.set('cmreturn',area);
+    if(area==='teacher')target.hash='professor';
+    location.href=target.href;
+  }
+  link.addEventListener('click',function(event){
+    event.preventDefault();event.stopPropagation();
+    // 1º toque: início do aplicativo.
+    if(!justReset&&goToStart()){justReset=true;window.scrollTo(0,0);return}
+    // 2º toque: o painel abre o aplicativo em outra aba; fechar esta aba
+    // devolve ao painel que continua logado.
+    if(document.referrer.startsWith(ROOT.href)){window.close();setTimeout(openPlatform,400)}
+    else openPlatform();
   });
 })();
 </script>
