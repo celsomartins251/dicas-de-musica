@@ -1014,6 +1014,8 @@ $('off').addEventListener('input',()=>{S.offManual=true});addEventListener('resi
 <script>
 (function(){
   'use strict';
+  // No app Android (APK) não existe painel para onde voltar.
+  if(location.hostname==='appassets.androidplatform.net')return;
   const CFG={"anchor": "header", "where": "prepend", "label": "←", "nav": "#sidebar button", "close": "", "reset": false, "root": "./"};
   const ROOT=new URL(CFG.root,location.href);
   const link=document.createElement('a');
