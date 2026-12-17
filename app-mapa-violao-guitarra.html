@@ -2012,8 +2012,26 @@
 (function(){
   const link=document.getElementById('cm-platform-return');
   if(!link)return;
-  link.addEventListener('click',function(event){
-    event.preventDefault();
+
+  // Como o aplicativo estava ao abrir: aba e listas de escolha.
+  const selects=Array.from(document.querySelectorAll('select'));
+  const startValues=selects.map(s=>s.value);
+  const startTab=document.querySelector('.tab-btn.active');
+
+  function isAtStart(){
+    return startTab.classList.contains('active') && selects.every((s,i)=>s.value===startValues[i]);
+  }
+  function goToStart(){
+    selects.forEach((s,i)=>{
+      if(s.value===startValues[i])return;
+      s.value=startValues[i];
+      s.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    startTab.click();
+    document.getElementById('btn-pause').click();
+    window.scrollTo(0,0);
+  }
+  function openPlatform(){
     let area=new URLSearchParams(location.search).get('cmreturn');
     if(area!=='teacher'&&area!=='student'){
       try{area=localStorage.getItem('cm_platform_role')}catch(e){}
@@ -2023,6 +2041,17 @@
     target.searchParams.set('cmreturn',area);
     if(area==='teacher')target.hash='professor';
     location.href=target.href;
+  }
+  link.addEventListener('click',function(event){
+    event.preventDefault();
+    // 1º toque: volta ao início do aplicativo.
+    if(!isAtStart()){goToStart();return}
+    // 2º toque: a plataforma abre o aplicativo em outra aba. Fechar esta aba
+    // devolve ao painel que já está aberto, sem pedir login de novo.
+    if(document.referrer.startsWith(new URL('./',location.href).href)){
+      window.close();
+      setTimeout(openPlatform,400); // caso o navegador não deixe fechar
+    }else openPlatform();
   });
 })();
 </script>
