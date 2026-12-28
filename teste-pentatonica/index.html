@@ -99,7 +99,7 @@ const BI=[F('C + D sobre Cmaj7#11','0 4 7 9 2 6 9 11 12 16 14 18 16 11 9 7','maj
 F('Eb + F sobre Cm7','3 5 7 10 5 7 9 12 15 14 12 9 10 7 3 0','m7','Eb (b3, 11, 5, b7, T) + F (11, 5, 13, T, 9): sonoridade dórica completa.')];
 const S={'Início':0,'Penta 7M':{pt:'maj7'},'Penta m7':{pt:'m7'},'Penta m6':{pt:'m6'},'Penta Dominante':{pt:'dom'},'Penta Alterado':{pt:'alt'},'5 Desenhos':1,'Grooves Brasileiros':BR,'Grooves Internacionais':EN,'Intervalos':IN,'Side Steps':SS,'Pares no Trítono':TR,'Bitonalidade':BI};
 let ctx,timer,mark,cur='Início',hz=0;
-const stop=()=>{clearTimeout(timer);clearInterval(mark);document.querySelectorAll?.('.hl').forEach(r=>r.classList.remove('on'));ctx&&ctx.close();ctx=0;$('y').textContent='▶ Play'};
+const stop=()=>{const n=document.getElementById('ct');if(n)n.style.display='none';clearTimeout(timer);clearInterval(mark);document.querySelectorAll?.('.hl').forEach(r=>r.classList.remove('on'));ctx&&ctx.close();ctx=0;$('y').textContent='▶ Play'};
 const base=()=>{let k=+$('k').value;return 28+mod(k-4)};
 const low=()=>$('s').value=='5'?23:28;
 function fit(a){let l=Math.min(...a.filter(x=>x!=null));return l<low()?a.map(x=>x==null?x:x+12):a}
@@ -134,13 +134,19 @@ return out}
 function tone(f,t,d,type,g,cut){let o=ctx.createOscillator(),a=ctx.createGain(),l=ctx.createBiquadFilter();o.type=type;o.frequency.value=f;l.frequency.value=cut;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+.01);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(l);l.connect(a);a.connect(ctx.destination);o.start(t);o.stop(t+d)}
 function noise(t,d,g,h){let b=ctx.createBuffer(1,ctx.sampleRate*d,ctx.sampleRate),c=b.getChannelData(0);c.forEach((_,i)=>c[i]=(Math.random()*2-1)*(1-i/c.length));let s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),a=ctx.createGain();s.buffer=b;f.type='highpass';f.frequency.value=h;a.gain.value=g;s.connect(f);f.connect(a);a.connect(ctx.destination);s.start(t)}
 const mf=n=>440*2**((n-69)/12);
+/* um compasso de contagem (4 tempos): clique + número na tela; devolve o instante em que a música entra */
+function conta(t0,st){const c=ctx,n=document.getElementById('ct')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'ct'}));
+n.style.cssText='position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:9;width:110px;height:110px;border-radius:50%;display:none;align-items:center;justify-content:center;font:700 56px system-ui;background:#17151c;color:#f7e7b4;border:3px solid #c9a24a;pointer-events:none';
+for(let i=0;i<4;i++){const t=t0+i*4*st,o=c.createOscillator(),g=c.createGain();o.frequency.value=i?1200:1800;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.06);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.07);
+setTimeout(()=>{if(ctx===c){n.textContent=i+1;n.style.display='flex'}},(t-c.currentTime)*1000)}
+const fim=t0+16*st;setTimeout(()=>{if(ctx===c)n.style.display='none'},(fim-c.currentTime)*1000);return fim}
 /* o: notas [nota,início,duração] em semicolcheias; len; chords; drums */
 function play(o){stop();ctx=new AudioContext();$('y').textContent='■ Stop';let st=15/+$('v').value,k=+$('k').value;
 const loop=t0=>{const at=i=>t0+st*(i+(o.sw&&i%4==2?.66:0));
 o.ev.forEach(e=>sBass(mf(e[0]),at(e[1]),st*e[2]));
 for(let i=0;i<o.len;i++){let j=i%16;if(i%16==0){let c=o.ch[(i/16)%o.ch.length];Q[c[1]].forEach(q=>sKeys(mf(48+mod(k+c[0])+q),at(i),st*15))}
 if(o.kick[j]=='x')sKick(at(i));if(o.snare[j]=='x'||o.fill&&Math.floor(i/16)%4==3&&[12,14,15].includes(j))sSnare(at(i));if(i%2==0)sHat(at(i))}
-timer=setTimeout(()=>{const fim=t0+st*o.len,nx=proxTom();if(nx){o=nx;k=+$('k').value;s0=fim;was=-1}loop(fim)},(t0+st*o.len-ctx.currentTime-.2)*1000)};loop(ctx.currentTime+.1);let s0=ctx.currentTime+.1,was=-1;mark=setInterval(()=>{let b=Math.floor((ctx.currentTime-s0)/(st*16));if(b<0)return;b%=o.len/16;if(b==was)return;was=b;document.querySelectorAll('.hl').forEach(r=>r.classList.toggle('on',+r.dataset.b==b));document.querySelector('#f .hl.on')?.scrollIntoView({block:'center',behavior:'smooth'})},50)}
+timer=setTimeout(()=>{const fim=t0+st*o.len,nx=proxTom();if(nx){o=nx;k=+$('k').value;was=-1;document.querySelectorAll('.hl').forEach(r=>r.classList.remove('on'));s0=conta(fim,st);loop(s0)}else loop(fim)},(t0+st*o.len-ctx.currentTime-.2)*1000)};const ini=conta(ctx.currentTime+.1,st);loop(ini);let s0=ini,was=-1;mark=setInterval(()=>{let b=Math.floor((ctx.currentTime-s0)/(st*16));if(b<0)return;b%=o.len/16;if(b==was)return;was=b;document.querySelectorAll('.hl').forEach(r=>r.classList.toggle('on',+r.dataset.b==b));document.querySelector('#f .hl.on')?.scrollIntoView({block:'center',behavior:'smooth'})},50)}
 let P=[],pg=0,sec='',oct=0;
 /* 25 frases por tipo de acorde. Penta: [tônica em semitons acima do acorde, tipo, nome] */
 const PT={M:[0,2,4,7,9],m:[0,3,5,7,10],m6:[0,3,5,7,9],D:[0,2,4,7,10]},PN={M:'maior',m:'menor',m6:'menor 6',D:'dominante'};
